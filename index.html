@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Physics Cannons</title>
+<meta name="description" content="Physics Cannons: a projectile motion game for physics and maths. Aim with an angle and speed, x and y velocities, or the equation of a parabola.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="bar">
+  <button type="button" class="tool" id="bLevels">Levels</button>
+  <h1 id="title">Physics Cannons</h1>
+  <div class="stat"><small>Shots</small><b id="shots">0</b></div>
+  <div class="stat clock"><small>Time</small><b id="clock">0.00 s</b></div>
+  <div class="tools">
+    <button type="button" class="tool" id="bMeasure" aria-pressed="false">Measurements</button>
+    <button type="button" class="tool" id="bVectors" aria-pressed="false">Velocity arrows</button>
+    <button type="button" class="tool" id="bSound" aria-pressed="false">Sound</button>
+    <button type="button" class="tool strong" id="bHelp">Formula sheet</button>
+  </div>
+</header>
+
+<main id="stage"><canvas id="cv" role="img" aria-label="The cannon and its target"></canvas></main>
+
+<section class="panel" aria-label="Aim and fire">
+  <form id="aim" class="aim" autocomplete="off">
+    <div class="modes" id="modes" role="group" aria-label="How to aim">
+      <button type="button" data-mode="angle">Angle and speed</button>
+      <button type="button" data-mode="xy">x and y velocity</button>
+      <button type="button" data-mode="eq">Equation</button>
+    </div>
+    <div class="row"><div id="fields" class="fields"></div><button type="submit" id="fire" class="fire">Fire</button></div>
+    <p id="readout" class="readout"></p>
+  </form>
+  <div class="say" id="say" aria-live="polite"></div>
+  <div class="log"><h2>Your shots</h2><ol id="log"></ol></div>
+</section>
+
+<div id="home" class="home" hidden></div>
+
+<aside id="help" class="help" aria-label="Formula sheet" hidden>
+  <div class="helptop"><h2>Formula sheet</h2><button type="button" class="tool" id="hClose">Close</button></div>
+  <nav id="htabs" class="htabs">
+    <button type="button" data-h="basics">The basics</button><button type="button" data-h="angle">Angle and speed</button><button type="button" data-h="xy">x and y velocity</button><button type="button" data-h="eq">Equation</button><button type="button" data-h="time">Timing</button>
+  </nav>
+
+  <div data-page="basics">
+    <p>Once the ball leaves the cannon, only gravity acts on it. That gives two separate motions:</p>
+    <ul><li><b>Sideways:</b> the velocity never changes.</li><li><b>Up and down:</b> gravity takes away 9.8 m/s of upward velocity every second.</li></ul>
+    <table class="sym">
+      <tr><td>x</td><td>distance along the ground from the cannon (m)</td></tr>
+      <tr><td>y</td><td>height above the ground (m)</td></tr>
+      <tr><td>h</td><td>height of the cannon above the ground (m)</td></tr>
+      <tr><td>t</td><td>time since firing (s)</td></tr>
+      <tr><td>v</td><td>launch speed (m/s)</td></tr>
+      <tr><td>θ</td><td>launch angle above flat (°)</td></tr>
+      <tr><td>v<sub>x</sub>, v<sub>y</sub></td><td>launch velocity along x and along y (m/s)</td></tr>
+      <tr><td>g</td><td>9.8 m/s²</td></tr>
+    </table>
+    <p>The ball starts at the white dot on the cannon. Aim for the white dot under the bale. Only the centre of the ball counts, and there is no air resistance.</p>
+    <p class="tip">Check that your calculator is in <b>degrees</b>. Keep all the digits until the last step.</p>
+  </div>
+
+  <div data-page="angle">
+    <h3>Cannon and bale at the same height</h3>
+    <p class="f">x = v² sin(2θ) ÷ g</p>
+    <p class="f">v = √( g x ÷ sin(2θ) )</p>
+    <div class="ex"><b>Example.</b> The bale is 50 m away. Choose θ = 30°.<br>v = √(9.8 × 50 ÷ sin 60°) = √565.8 = <b>23.8 m/s</b></div>
+    <p>45° goes furthest. Angles the same amount above and below 45° land in the same place, such as 30° and 60°.</p>
+    <h3>Different heights, or a point to pass through</h3>
+    <p class="f">y = h + x tan θ − g x² ÷ (2 v² cos² θ)</p>
+    <p class="f">v = √( g x² ÷ (2 cos² θ × (h + x tan θ − y)) )</p>
+    <div class="ex"><b>Example.</b> Cannon 10 m up, bale on the ground 40 m away. Choose θ = 45°.<br>h + x tan θ − y = 10 + 40 − 0 = 50<br>v = √(9.8 × 1600 ÷ (2 × 0.5 × 50)) = √313.6 = <b>17.7 m/s</b></div>
+    <p>To check a wall, put its distance in for x and see if y is above the top.</p>
+  </div>
+
+  <div data-page="xy">
+    <p class="f">x = v<sub>x</sub> t</p>
+    <p class="f">y = h + v<sub>y</sub> t − 4.9 t²</p>
+    <h3>Choose the time first</h3>
+    <ol><li>Pick how long the ball will be in the air.</li><li>v<sub>x</sub> = x ÷ t</li><li>v<sub>y</sub> = (y − h + 4.9 t²) ÷ t</li></ol>
+    <div class="ex"><b>Example.</b> Cannon 10 m up, bale on the ground 40 m away. Choose t = 2.5 s.<br>v<sub>x</sub> = 40 ÷ 2.5 = <b>16 m/s</b><br>v<sub>y</sub> = (0 − 10 + 4.9 × 6.25) ÷ 2.5 = <b>8.25 m/s</b></div>
+    <h3>Swap between the two ways</h3>
+    <p class="f">v<sub>x</sub> = v cos θ &nbsp;&nbsp; v<sub>y</sub> = v sin θ</p>
+    <p class="f">v = √(v<sub>x</sub>² + v<sub>y</sub>²) &nbsp;&nbsp; θ = tan⁻¹(v<sub>y</sub> ÷ v<sub>x</sub>)</p>
+    <p>The launch speed v can't go over the cannon's limit.</p>
+  </div>
+
+  <div data-page="eq">
+    <p class="f">y = ax² + bx + c</p>
+    <ul><li><b>c</b> is the height at x = 0, so it is the cannon's height.</li><li><b>b</b> is how steep the path starts. It equals tan θ, so b = 1 is 45°.</li><li><b>a</b> is how sharply it bends. It is negative, because gravity bends the path down.</li></ul>
+    <h3>Hit one point</h3>
+    <div class="ex"><b>Example.</b> Cannon 10 m up, bale on the ground at x = 40. Then c = 10. Choose b = 1.<br>0 = a × 1600 + 1 × 40 + 10<br>a = −50 ÷ 1600 = <b>−0.03125</b></div>
+    <h3>Pass through two points</h3>
+    <p>Write one equation for each point, then solve them together.</p>
+    <div class="ex"><b>Example.</b> Cannon on the ground, hoop at (10, 8), bale at (50, 0). Then c = 0.<br>Bale: 0 = 2500a + 50b, so b = −50a<br>Hoop: 8 = 100a + 10b = 100a − 500a = −400a<br>a = <b>−0.02</b> and b = <b>1</b></div>
+    <h3>What the equation means in physics</h3>
+    <p class="f">v<sub>x</sub> = √( g ÷ (−2a) ) &nbsp;&nbsp; v<sub>y</sub> = b v<sub>x</sub></p>
+    <p class="tip">Small changes in a matter a lot because x² is big. Use at least 4 decimal places.</p>
+  </div>
+
+  <div data-page="time">
+    <p class="f">time to reach a distance: t = x ÷ v<sub>x</sub></p>
+    <p class="f">time in the air (same height): t = 2 v<sub>y</sub> ÷ g</p>
+    <h3>Shields</h3>
+    <p>Choose an arrival time when the shield is off, then find the velocities that take exactly that long.</p>
+    <div class="ex"><b>Example.</b> The bale is 40 m away at the same height, and the shield is on for the first 4 s. Choose t = 4.2 s.<br>v<sub>x</sub> = 40 ÷ 4.2 = <b>9.52 m/s</b><br>v<sub>y</sub> = 4.9 × 4.2 = <b>20.58 m/s</b><br>As an angle and speed: v = √(9.52² + 20.58²) = <b>22.7 m/s</b>, θ = tan⁻¹(20.58 ÷ 9.52) = <b>65.2°</b></div>
+    <h3>Windows</h3>
+    <div class="ex"><b>Example.</b> A window 30 m away opens from 2 s to 2.5 s. Aim for the middle, 2.25 s.<br>v<sub>x</sub> = 30 ÷ 2.25 = <b>13.33 m/s</b><br>That also fixes when the ball reaches the bale. Use that time to find v<sub>y</sub>.</div>
+    <p>If you aim with an equation, the time to reach x is t = x √(−2a ÷ g).</p>
+  </div>
+</aside>
+
+<script src="rules.js"></script>
+<script src="levels.js"></script>
+<script src="draw.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
