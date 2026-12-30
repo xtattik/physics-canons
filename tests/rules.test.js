@@ -57,3 +57,24 @@ test("every kind of miss gets a sentence with no broken numbers", () => {
     const msg = R.explain(l, s, R.fire(l, s)); assert.doesNotMatch(msg, /NaN|undefined|Infinity/); assert.ok(msg.length > 10);
   }
 });
+
+const Q = require("../random.js");
+test("challenge levels: every code is repeatable and can be solved by hand in all three ways", () => {
+  for (let code = 1000; code < 1120; code++) for (const n of code % 2 ? [5] : [8]) {
+    const ls = Q.challenge(code, n); assert.equal(ls.length, n);
+    if (code < 1010) assert.deepEqual(Q.challenge(code, n), ls);
+    for (const l of ls) {
+      const s = Q.byHand(l), d = R.describe(s.vx, s.vy, l.h);
+      const tries = { angle: { angle: +d.angle.toFixed(1), v: +d.v.toFixed(1) }, xy: { vx: +d.vx.toFixed(2), vy: +d.vy.toFixed(2) }, eq: { a: +d.a.toFixed(4), b: +d.b.toFixed(3), c: l.h } };
+      for (const m in tries) { const a = R.readAim(m, tries[m], l); assert.ok(a.ok, a.msg); assert.equal(R.fire(l, a).type, "hit", `${code} level ${l.label} ${m}`); }
+      for (const line of Q.steps(l)) assert.doesNotMatch(line, /NaN|undefined|Infinity/);
+    }
+  }
+});
+test("battlefields mirror each other and are fair", () => {
+  for (let code = 1000; code < 1040; code++) for (let r = 0; r < 5; r++) {
+    const [a, b] = Q.battlefield(code, r); assert.equal(a.h, b.target.y); assert.equal(b.h, a.target.y);
+    a.walls.forEach((w, i) => { assert.equal(w.x + b.walls[i].x, a.target.x); assert.equal(w.top, b.walls[i].top); });
+    const n = [a, b].map(l => R.solutions(l, 3, 1).length); assert.ok(Math.min(...n) >= 12 && Math.max(...n) <= 2 * Math.min(...n));
+  }
+});

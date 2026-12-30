@@ -11,9 +11,13 @@
   };
 
   function makeView(level, W, H, measure) {
-    const T = level.target, s = { vx: level.shot[0], vy: level.shot[1] };
-    const rows = measure ? featureList(level).length : 0;
-    const ground = 32 + rows * 18;
+    const T = level.target, rows = measure ? featureList(level).length : 0, ground = 32 + rows * 18;
+    if (level.foe) { // two players: player 2 looks from the right, so x runs the other way
+      const top = Math.max(level.h, T.y, ...level.walls.map(w => w.top)), high = Math.max(27, top + 11), wide = T.x + 14;
+      const k = Math.min(W / wide, (H - ground - 8) / high), dir = level.dir, oy = H - ground, ox = W / 2 - dir * T.x * k / 2;
+      return { W, H, k, ox, oy, dir, X: x => ox + dir * x * k, Y: y => oy - y * k, xRight: (dir > 0 ? W - ox : ox) / k, yTop: oy / k };
+    }
+    const s = { vx: level.shot[0], vy: level.shot[1] };
     let yMax = R.fire(level, s).apex.y, xMax = T.x + T.w / 2 + 9;
     yMax = Math.max(yMax, T.y + 9, level.h + 7);
     for (const w of level.walls || []) yMax = Math.max(yMax, w.top + 3);
@@ -23,7 +27,7 @@
     yMax += 3;
     const xMin = -7, k = Math.min(W / (xMax - xMin), (H - ground - 8) / yMax);
     const ox = (W - k * (xMax - xMin)) / 2 - xMin * k, oy = H - ground;
-    return { W, H, k, ox, oy, X: x => ox + x * k, Y: y => oy - y * k, xRight: (W - ox) / k, yTop: oy / k };
+    return { W, H, k, ox, oy, dir: 1, X: x => ox + x * k, Y: y => oy - y * k, xRight: (W - ox) / k, yTop: oy / k };
   }
 
   /* Everything that has a distance worth measuring, nearest first. */
@@ -36,7 +40,7 @@
       else f.push({ x: r.x1, name: "start of roof" });
     }
     if (level.hoop) f.push({ x: level.hoop.x, name: "hoop" });
-    f.push({ x: level.target.x, name: "bale" });
+    f.push({ x: level.target.x, name: level.foe ? "other cannon" : "bale" });
     return f.sort((a, b) => a.x - b.x);
   }
 
@@ -79,7 +83,7 @@
     for (let x = 0; x <= v.xRight; x += 5) {
       const big = x % step === 0; c.lineWidth = big ? 2 : 1; c.globalAlpha = big ? 1 : 0.6;
       c.beginPath(); c.moveTo(v.X(x), v.oy); c.lineTo(v.X(x), v.oy + (big ? 11 : 7)); c.stroke();
-      if (big && v.X(x) < v.W - 14) c.fillText(x === 0 ? "0" : x + " m", v.X(x), v.oy + 13);
+      if (big && v.X(x) < v.W - 14 && v.X(x) > 14) c.fillText(x === 0 ? "0" : x + " m", v.X(x), v.oy + 13);
     }
     c.globalAlpha = 1;
   }
@@ -138,9 +142,9 @@
     c.drawImage(st.bg, 0, 0, v.W, v.H);
 
     // cannon tower
-    if (L.h > 0) brick(c, X(-6), Y(L.h) , 6 * k, L.h * k);
+    if (L.h > 0) brick(c, L.base ? X(0) - L.base * k : X(-6), Y(L.h), (L.base ? 2 * L.base : 6) * k, L.h * k);
     // bale tower
-    if (T.y > 0) brick(c, X(T.x - T.w / 2 - R.LEDGE), Y(T.y), (T.w + 2 * R.LEDGE) * k, T.y * k);
+    if (T.y > 0) brick(c, X(T.x) - (T.w / 2 + R.LEDGE) * k, Y(T.y), (T.w + 2 * R.LEDGE) * k, T.y * k);
     // walls, gates and roofs. The line that counts is down the middle of each one.
     const th = Math.max(7, .6 * k);
     for (const w of L.walls || []) brick(c, X(w.x) - th / 2, Y(w.top), th, w.top * k, "#a4705a");
@@ -164,12 +168,14 @@
       } else seg(r.x1, r.x2);
     }
 
-    // bale
-    const bx = X(T.x - T.w / 2), bw = T.w * k, bh = R.BALE_H * k, by = Y(T.y) - bh;
+    // bale, or the other player's cannon
+    const bx = X(T.x) - T.w * k / 2, bw = T.w * k, bh = R.BALE_H * k, by = Y(T.y) - bh;
+    if (L.foe) cannon(c, { x: X(T.x), y: Y(T.y), k, dir: -v.dir, aim: st.foeAim, kick: 0, col: st.foeCol }, S); else {
     c.fillStyle = st.burning ? "#6b4a22" : "#e2b84a"; c.beginPath(); c.roundRect(bx, by, bw, bh, 5); c.fill();
     c.strokeStyle = "rgba(110,75,15,.5)"; c.lineWidth = 1; c.beginPath();
     for (let i = 0; i < 16; i++) { const x = bx + 4 + seeded(i) * (bw - 12), y = by + 4 + seeded(i + 30) * (bh - 7); c.moveTo(x, y); c.lineTo(x + 6, y + (seeded(i + 9) - .5) * 5); } c.stroke();
     c.strokeStyle = "#b5382a"; c.lineWidth = 2; c.beginPath(); for (const f of [.28, .72]) { c.moveTo(bx + bw * f, by); c.lineTo(bx + bw * f, by + bh); } c.stroke();
+    }
     if (st.burning) for (let i = 0; i < 5; i++) flame(c, bx + bw * (i + .5) / 5, by + bh * (.35 + .3 * seeded(i)), Math.max(8, k * .9), st.clock, i);
     // the exact point to aim for
     c.fillStyle = "#fff"; c.strokeStyle = "#b5382a"; c.lineWidth = 2; c.beginPath(); c.arc(X(T.x), Y(T.y), 4.5, 0, TAU); c.fill(); c.stroke();
@@ -185,6 +191,7 @@
     // path of the last shot, marks and the live path
     const path = (s, r, upto) => { c.beginPath(); for (let i = 0; i <= 70; i++) { const tt = upto * i / 70; c.lineTo(X(s.vx * tt), Y(R.heightAt(L, s, tt))); } };
     if (st.old && st.trail) { path(st.old.s, st.old.result, st.old.result.t); c.setLineDash([2, 7]); c.lineCap = "round"; c.strokeStyle = S.ink; c.globalAlpha = .75; c.lineWidth = 3; c.stroke(); c.setLineDash([]); c.globalAlpha = 1; c.lineCap = "butt"; }
+    if (st.answer) { path(st.answer.s, st.answer.result, st.answer.result.t); c.setLineDash([9, 6]); c.strokeStyle = "#0b1130"; c.lineWidth = 6; c.stroke(); c.strokeStyle = "#7be09a"; c.lineWidth = 3.5; c.stroke(); c.setLineDash([]); }
     for (const m of st.marks || []) if (X(m.x) < v.W && Y(m.y) > 0) {
       c.strokeStyle = "#fff"; c.lineWidth = 5; const d = 5, xs = () => { c.beginPath(); c.moveTo(X(m.x) - d, Y(m.y) - d); c.lineTo(X(m.x) + d, Y(m.y) + d); c.moveTo(X(m.x) + d, Y(m.y) - d); c.lineTo(X(m.x) - d, Y(m.y) + d); c.stroke(); }; xs(); c.strokeStyle = "#c1121f"; c.lineWidth = 2.5; xs();
     }
@@ -210,12 +217,12 @@
         label(c, R.num(R.heightAt(L, s, t), 1) + " m up", x, 46, S);
       }
       if (st.vectors && y > -rad) {
-        const f = 3.2, vy = s.vy - R.G * t; arrow(c, x, y, x + s.vx * f, y, "#1c7ed6"); arrow(c, x, y, x, y - vy * f, "#e8590c");
+        const f = 3.2, vy = s.vy - R.G * t; arrow(c, x, y, x + v.dir * s.vx * f, y, "#1c7ed6"); arrow(c, x, y, x, y - vy * f, "#e8590c");
       }
     }
     if (H) { ring(-Math.PI / 2, Math.PI / 2); for (let i = 0; i < 9; i++) { const a = i / 9 * TAU; flame(c, X(H.x) + Math.cos(a) * H.r * k * .32, Y(H.y) + Math.sin(a) * H.r * k, Math.max(4, .42 * k), st.clock, i); } }
 
-    cannon(c, st, S);
+    cannon(c, { x: X(0), y: Y(L.h), k, dir: v.dir, aim: st.aim, kick: st.kick || 0, mode: st.flight || st.done ? null : st.mode, col: st.myCol }, S);
 
     // things being measured, and rules that depend on time
     const pill = { fill: "#14213d", ink: "#ffffff" };
@@ -230,28 +237,30 @@
     c.globalAlpha = 1;
   }
 
-  function cannon(c, st, S) {
-    const { level: L, view: v } = st, x = v.X(0), y = v.Y(L.h), len = Math.max(38, 3 * v.k), wid = len * .36;
-    const a = Math.atan2(st.aim.vy, st.aim.vx), kick = st.kick || 0;
-    if (!st.flight && st.aim.ok) {
-      const f = Math.max(4.6, .28 * v.k), ex = x + st.aim.vx * f, ey = y - st.aim.vy * f;
-      if (st.mode === "xy") { arrow(c, x, y, ex, y, "#1c7ed6"); arrow(c, ex, y, ex, ey, "#e8590c"); }
-      if (st.mode === "angle") {
-        c.strokeStyle = S.ink; c.lineWidth = 1.5; c.setLineDash([4, 4]); c.beginPath(); c.moveTo(x, y); c.lineTo(x + 56, y); c.stroke(); c.setLineDash([]);
-        c.beginPath(); c.arc(x, y, 34, -a, 0, a < 0); c.stroke();
+  /* o: { x, y in pixels, k, dir, aim, kick, mode (draws the aiming arrows if set), col } */
+  function cannon(c, o, S) {
+    const len = Math.max(38, 3 * o.k), wid = len * .36, aim = o.aim, a = Math.atan2(aim.vy, aim.vx);
+    c.save(); c.translate(o.x, o.y); c.scale(o.dir, 1);
+    if (o.mode && aim.ok) {
+      const f = Math.max(4.6, .28 * o.k), ex = aim.vx * f, ey = -aim.vy * f;
+      if (o.mode === "xy") { arrow(c, 0, 0, ex, 0, "#1c7ed6"); arrow(c, ex, 0, ex, ey, "#e8590c"); }
+      if (o.mode === "angle") {
+        c.strokeStyle = S.ink; c.lineWidth = 1.5; c.setLineDash([4, 4]); c.beginPath(); c.moveTo(0, 0); c.lineTo(56, 0); c.stroke(); c.setLineDash([]);
+        c.beginPath(); c.arc(0, 0, 34, -a, 0, a < 0); c.stroke();
       }
-      arrow(c, x, y, ex, ey, "#ffb703", 4);
+      arrow(c, 0, 0, ex, ey, "#ffb703", 4);
     }
     // The ball starts at the white dot, inside the back of the barrel.
-    c.save(); c.translate(x, y); c.rotate(-a); c.translate(-kick * len * .25, 0);
+    c.save(); c.rotate(-a); c.translate(-o.kick * len * .25, 0);
     c.fillStyle = "#2b2f3a"; c.strokeStyle = "rgba(255,255,255,.35)"; c.lineWidth = 1; c.beginPath(); c.moveTo(0, -wid * .5); c.lineTo(len, -wid * .36); c.lineTo(len, wid * .36); c.lineTo(0, wid * .5); c.arc(0, 0, wid * .5, Math.PI / 2, Math.PI * 1.5); c.closePath(); c.fill(); c.stroke();
     c.fillStyle = "#c98b2b"; for (const f of [.42, .9]) c.fillRect(len * f, -wid * .46, 6, wid * .92);
     c.restore();
     // half-round mount that the barrel turns in
     const r = len * .46;
-    c.fillStyle = "#7a4a21"; c.strokeStyle = "#e0b070"; c.lineWidth = 2; c.beginPath(); c.arc(x, y, r, Math.PI, 0); c.closePath(); c.fill(); c.stroke();
-    c.beginPath(); for (let i = 1; i < 6; i++) { const b = i * Math.PI / 6; c.moveTo(x + Math.cos(b) * r * .45, y - Math.sin(b) * r * .45); c.lineTo(x + Math.cos(b) * r * .85, y - Math.sin(b) * r * .85); } c.stroke();
-    c.fillStyle = "#fff"; c.strokeStyle = "#14213d"; c.lineWidth = 2; c.beginPath(); c.arc(x, y, 4, 0, TAU); c.fill(); c.stroke();
+    c.fillStyle = o.col || "#7a4a21"; c.strokeStyle = o.col ? "#fff" : "#e0b070"; c.lineWidth = 2; c.beginPath(); c.arc(0, 0, r, Math.PI, 0); c.closePath(); c.fill(); c.stroke();
+    c.beginPath(); for (let i = 1; i < 6; i++) { const b = i * Math.PI / 6; c.moveTo(Math.cos(b) * r * .45, -Math.sin(b) * r * .45); c.lineTo(Math.cos(b) * r * .85, -Math.sin(b) * r * .85); } c.stroke();
+    c.fillStyle = "#fff"; c.strokeStyle = "#14213d"; c.lineWidth = 2; c.beginPath(); c.arc(0, 0, 4, 0, TAU); c.fill(); c.stroke();
+    c.restore();
   }
 
   function measures(c, st, S) {
@@ -261,22 +270,22 @@
       const y = v.oy + 38 + i * 18, x1 = X(0), x2 = X(f.x);
       c.strokeStyle = "#ffd98a"; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x1, y); c.lineTo(x2, y); c.moveTo(x1, y - 4); c.lineTo(x1, y + 4); c.moveTo(x2, y - 5); c.lineTo(x2, y + 5); c.stroke();
       c.font = "700 13px system-ui, sans-serif"; c.textBaseline = "middle"; c.textAlign = "left"; const txt = `${m(f.x)} to ${f.name === "bale" ? "bale's centre" : f.name}`, w = c.measureText(txt).width;
-      const tx = x2 + 8 + w < v.W ? x2 + 8 : x2 - w - 8; if (tx < x2) { c.fillStyle = S.soil; c.fillRect(tx - 4, y - 8, w + 8, 16); }
+      const fits = v.dir > 0 ? x2 + 8 + w < v.W : x2 - 8 - w > 0, out = v.dir > 0 === fits, tx = out ? x2 + 8 : x2 - w - 8; if (!fits) { c.fillStyle = S.soil; c.fillRect(tx - 4, y - 8, w + 8, 16); }
       c.fillStyle = "#fff"; c.fillText(txt, tx, y);
     });
     const up = (x, y, text, side) => {
       c.strokeStyle = S.ink; c.lineWidth = 1.5; c.setLineDash([3, 3]); c.beginPath(); c.moveTo(X(x), Y(0)); c.lineTo(X(x), Y(y)); c.stroke(); c.setLineDash([]);
       label(c, text, X(x) + (side < 0 ? -6 : 6), Y(y / 2), S, { align: side < 0 ? "right" : "left" });
     };
-    if (L.h > 0) label(c, `${m(L.h)} high`, X(-3), Y(L.h / 2), S);
+    if (L.h > 0) label(c, `${m(L.h)} high`, X(L.base ? 0 : -3), Y(L.h / 2), S);
     if (L.target.y > 0) label(c, `${m(L.target.y)} high`, X(L.target.x), Y(L.target.y / 2), S);
     for (const w of L.walls || []) label(c, `${m(w.top)} high`, X(w.x) - 8, Y(w.top * .5), S, { align: "right" });
-    for (const g of L.gates || []) label(c, `centre ${m(g.y)} up, ${m(2 * g.r)} tall`, X(g.x) - 10, Y(g.y - g.r) + 16, S, { align: "right" });
+    for (const g of L.gates || []) label(c, `centre ${m(g.y)} up, ${m(2 * g.r)} tall`, X(g.x) + 10, Y(g.y - g.r) + 16, S, { align: "left" });
     for (const r of L.roofs || []) {
       label(c, `roof ${m(r.y)} up`, X((r.hatch ? r.hatch.x + r.hatch.r + r.x2 : r.x1 + r.x2) / 2), Y(r.y) + 22, S);
       if (r.hatch) label(c, `hatch ${m(2 * r.hatch.r)} wide`, X(r.hatch.x), Y(r.y) + 22, S);
     }
-    if (L.hoop) label(c, `centre ${m(L.hoop.y)} up, ${m(2 * L.hoop.r)} tall`, X(L.hoop.x) + 12, Y(L.hoop.y - L.hoop.r) + 14, S, { align: "left" });
+    if (L.hoop) label(c, `centre ${m(L.hoop.y)} up, ${m(2 * L.hoop.r)} tall`, X(L.hoop.x), Y(L.hoop.y - L.hoop.r) + 20, S);
   }
 
   root.Draw = { SKIES, makeView, background, scene, shieldText, featureList };

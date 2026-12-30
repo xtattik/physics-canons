@@ -15,6 +15,8 @@
                                                 No `open` means the gap is always open.
     roofs   [{ y, x1, x2, hatch:{ x, r, open:[t1,t2] } }]   flat roof, hatch is optional
     hoop    { x, y, r }     the ball must go through it to catch fire
+    base    two-player only: half the width of the tower the cannon stands on
+    foe     two-player only: the target is the other cannon, not a bale
     shield  [[t1,t2], ...]  times (s) when the shield is ON. Infinity is allowed.
 */
 (function (root) {
@@ -63,6 +65,7 @@
       return bad(`That needs a launch speed of ${num(v, 1)} m/s. This cannon's limit is ${num(level.vmax)} m/s.` +
         (mode === "eq" ? " A curve that is very flat, or very steep, needs more speed." : ""));
     }
+    if (level.base && s.vy < 0) return bad("In a battle, the cannon can't tip below flat.");
     if (level.h === 0 && s.vy <= 0) return bad("The cannon is on the ground, so aim above flat.");
     return { ok: true, vx: s.vx, vy: s.vy, v };
   }
@@ -140,6 +143,7 @@
       if (!c.up && ((x >= L - LEDGE && x < L) || (x > R && x <= R + LEDGE))) at(c.t, "platform");
     }
     if (s.vx <= EPS) at(Math.max(2 * s.vy / G, 0.01), "cannon");
+    else if (level.base) for (const c of timesAt(level, s, level.h)) if (!c.up && s.vx * c.t < level.base) at(c.t, "cannon");
     for (const c of timesAt(level, s, 0)) if (!c.up) at(c.t, "ground");
 
     ev.sort((a, b) => a.t - b.t);
@@ -190,13 +194,13 @@
         return "Landed on top of the roof. Try a lower path that goes underneath.";
       }
       case "hatch": return `Right spot, but the hatch was shut. You got there at ${t} s. It opens at ${num(r.item.hatch.open[0])} s and shuts at ${num(r.item.hatch.open[1])} s.`;
-      case "ledge": return `Hit the side of the target's tower, ${m(T.y - r.y)} below the top.`;
-      case "platform": return `So close! It landed on the tower, ${m(r.x - T.x)} ${r.x < T.x ? "short of" : "past"} the bale's centre.`;
-      case "cannon": return "Straight up, and straight back down on the cannon. It needs some sideways velocity.";
+      case "ledge": return `Hit the side of the ${level.foe ? "other" : "target's"} tower, ${m(T.y - r.y)} below the top.`;
+      case "platform": return `So close! It landed on the tower, ${m(r.x - T.x)} ${r.x < T.x ? "short of" : "past"} the ${level.foe ? "other cannon" : "bale's centre"}.`;
+      case "cannon": return s.vx > EPS ? "It came back down on your own tower. It needs more sideways velocity." : "Straight up, and straight back down on the cannon. It needs some sideways velocity.";
       default: {
         const d = missBy(level, s);
         if (d === null) return `Never got as high as the target. It landed ${num(r.x, 1)} m away after ${t} s.`;
-        return T.y > 0 ? `${m(d)} ${side(d)} when it came down to the target's height.` : `Landed ${m(d)} ${side(d)}, after ${t} s.`;
+        return T.y > 0 ? `${m(d)} ${side(d)} when it came down to the ${level.foe ? "other cannon" : "target"}'s height.` : `Landed ${m(d)} ${side(d)}, after ${t} s.`;
       }
     }
   }
@@ -206,7 +210,7 @@
   /* Every working shot on a grid of angles and speeds. Used by the tests. */
   function solutions(level, dA = 1, dV = 0.25) {
     const out = [];
-    for (let a = -45; a < 90; a += dA) for (let v = dV; v <= level.vmax + EPS; v += dV) {
+    for (let a = level.base ? 0 : -45; a < 90; a += dA) for (let v = dV; v <= level.vmax + EPS; v += dV) {
       const s = fromAngle(a, v);
       if (level.h === 0 && s.vy <= 0) continue;
       if (fire(level, s).type === "hit") out.push({ angle: a, v });
