@@ -9,9 +9,9 @@
 </head>
 <body>
 <header class="bar">
-  <button type="button" class="tool" id="bLevels">Levels</button>
+  <button type="button" class="tool" id="bLevels">Menu</button>
   <h1 id="title">Physics Cannons</h1>
-  <div class="stat"><small>Shots</small><b id="shots">0</b></div>
+  <div class="stat"><small id="shotsName">Shots</small><b id="shots">0</b></div>
   <div class="stat clock"><small>Time</small><b id="clock">0.00 s</b></div>
   <div class="tools">
     <button type="button" class="tool" id="bMeasure" aria-pressed="false">Measurements</button>
@@ -23,7 +23,7 @@
 
 <main id="stage"><canvas id="cv" role="img" aria-label="The cannon and its target"></canvas></main>
 
-<section class="panel" aria-label="Aim and fire">
+<section class="panel" id="panel" aria-label="Aim and fire">
   <form id="aim" class="aim" autocomplete="off">
     <div class="modes" id="modes" role="group" aria-label="How to aim">
       <button type="button" data-mode="angle">Angle and speed</button>
@@ -34,7 +34,7 @@
     <p id="readout" class="readout"></p>
   </form>
   <div class="say" id="say" aria-live="polite"></div>
-  <div class="log"><h2>Your shots</h2><ol id="log"></ol></div>
+  <div class="log"><h2 id="logTitle">Your shots</h2><ol id="log"></ol></div>
 </section>
 
 <div id="home" class="home" hidden></div>
@@ -114,6 +114,7 @@
 
 <script src="rules.js"></script>
 <script src="levels.js"></script>
+<script src="random.js"></script>
 <script src="draw.js"></script>
 <script src="app.js"></script>
 </body>
